@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Timeline Pekerjaan Video — Import JSON</title>
+  <link rel="stylesheet" href="./vendor/tailwind.min.css" id="twLocal" />
+  <script>
+    (function(){
+      function loadCDN(){
+        var s=document.createElement('script');
+        s.src='https://cdn.tailwindcss.com';
+        s.async=false;
+        document.head.appendChild(s);
+      }
+      function ensureTailwind(){
+        try{
+          var probe=document.createElement('div');
+          probe.className='hidden';
+          document.body.appendChild(probe);
+          var ok=window.getComputedStyle(probe).display==='none';
+          probe.parentNode && probe.parentNode.removeChild(probe);
+          if(!ok) loadCDN();
+        }catch(e){ loadCDN(); }
+      }
+      if(document.readyState==='loading'){
+        document.addEventListener('DOMContentLoaded', ensureTailwind);
+      }else{ ensureTailwind(); }
+    })();
+  </script>
+</head>
+<body class="bg-gray-50 text-gray-900">
+  <div class="max-w-7xl mx-auto p-6">
+    <header class="mb-6 flex items-center justify-between gap-3 flex-wrap">
+      <h1 class="text-2xl sm:text-3xl font-bold">📽️ Timeline Pekerjaan Video</h1>
+      <div class="relative flex flex-wrap gap-2 items-center">
+        <div class="relative">
+          <button type="button" id="btnBackup" class="px-4 py-2 rounded-2xl font-semibold bg-indigo-600 text-white">Backup ▾</button>
+          <div id="backupMenu" class="absolute right-0 mt-2 w-60 bg-white border border-gray-200 rounded-xl shadow-lg z-10" style="display:none;">
+            <button type="button" id="btnBackupJSON" class="w-full text-left px-3 py-2 hover:bg-gray-50">Backup JSON</button>
+            <button type="button" id="btnExportExcel" class="w-full text-left px-3 py-2 hover:bg-gray-50">Export Excel</button>
+            <button type="button" id="btnJsonToExcel" class="w-full text-left px-3 py-2 hover:bg-gray-50">JSON → Excel (konversi)</button>
+          </div>
+        </div>
+        <button type="button" id="btnImportExcel" class="px-4 py-2 rounded-2xl font-semibold bg-white border border-gray-300">Import Excel</button>
+        <button type="button" id="btnImportJSONRestore" class="px-4 py-2 rounded-2xl font-semibold bg-white border border-gray-300">Import JSON (Restore)</button>
+        <input id="inputImportExcel" type="file" accept=".xlsx,.xls" class="sr-only" />
+        <input id="inputImportJSONConvert" type="file" accept=".json,application/json" class="sr-only" />
+        <input id="inputImportJSONRestore" type="file" accept=".json,application/json" class="sr-only" />
+        <button type="button" id="btnLoadExcel" class="px-4 py-2 rounded-2xl font-semibold bg-emerald-600 text-white">Muat Library Excel</button>
+        <button type="button" id="btnLoadExcelLocal" class="px-4 py-2 rounded-2xl font-semibold bg-emerald-700 text-white">Muat Excel (File .js)</button>
+        <input id="inputExcelJS" type="file" accept=".js,application/javascript" class="sr-only" />
+        <button type="button" id="btnClearAll" class="px-4 py-2 rounded-2xl font-semibold bg-rose-600 text-white">Hapus Semua</button>
+      </div>
+    </header>
+
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="lg:col-span-1">
+        <div class="bg-white rounded-2xl shadow p-5">
+          <form id="orderForm" class="space-y-3">
+            <input type="hidden" id="orderId" />
+            <div>
+              <label class="block text-sm font-medium mb-1">Nama Klien</label>
+              <input id="clientName" class="w-full border rounded-xl px-3 py-2" required />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-sm font-medium mb-1">Tanggal Masuk</label>
+                <input id="dateIn" type="date" class="w-full border rounded-xl px-3 py-2" required />
+              </div>
+              <div>
+                <label class="block text-sm font-medium mb-1">Tanggal Selesai</label>
+                <input id="dateOut" type="date" class="w-full border rounded-xl px-3 py-2" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Jenis Order</label>
+              <select id="orderType" class="w-full border rounded-xl px-3 py-2">
+                <option value="Shooting">Shooting</option>
+                <option value="Editing">Editing</option>
+                <option value="Shooting & Editing">Shooting & Editing</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Note Klien</label>
+              <textarea id="clientNote" class="w-full border rounded-xl px-3 py-2" rows="3"></textarea>
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Revisi</label>
+              <input id="revision" type="number" min="0" value="0" class="w-full border rounded-xl px-3 py-2" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="flex items-center gap-2 border rounded-xl px-3 py-2">
+                <input id="backupInternal" type="checkbox" class="h-5 w-5" /> Backup HDD Internal
+              </label>
+              <label class="flex items-center gap-2 border rounded-xl px-3 py-2">
+                <input id="backupExternal" type="checkbox" class="h-5 w-5" /> Backup HDD Eksternal
+              </label>
+            </div>
+            <div class="flex gap-2 pt-2">
+              <button type="submit" class="px-4 py-2 rounded-2xl font-semibold bg-indigo-600 text-white">Simpan</button>
+              <button type="button" id="btnReset" class="px-4 py-2 rounded-2xl font-semibold bg-white border border-gray-300">Reset</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="lg:col-span-2">
+        <div class="bg-white rounded-2xl shadow p-5">
+          <table class="min-w-full text-sm">
+            <thead class="bg-gray-100">
+              <tr>
+                <th class="px-3 py-2 text-left">Klien</th>
+                <th class="px-3 py-2 text-left">Masuk</th>
+                <th class="px-3 py-2 text-left">Selesai</th>
+                <th class="px-3 py-2 text-left">Jenis</th>
+                <th class="px-3 py-2 text-left">Note</th>
+                <th class="px-3 py-2 text-left">Revisi</th>
+                <th class="px-3 py-2 text-left">Backup</th>
+                <th class="px-3 py-2 text-left">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody" class="divide-y divide-gray-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+<script>
+  function $(id){ return document.getElementById(id); }
+  var STORAGE_KEY = 'video_timeline_orders_v1';
+  var orders = [];
+  function fmt(d){ return d ? new Date(d).toLocaleDateString('id-ID') : ''; }
+  function genId(){ return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('id_'+Date.now()+'_'+Math.random().toString(16).slice(2)); }
+
+  var XLSX_SOURCES = [
+    './vendor/xlsx.full.min.js',
+    'https://cdn.jsdelivr.net/npm/xlsx@0.19.3/dist/xlsx.full.min.js',
+    'https://unpkg.com/xlsx@0.19.3/dist/xlsx.full.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.19.3/xlsx.full.min.js'
+  ];
+  function loadXLSX(force){
+    return new Promise(function(resolve){
+      if(!force && typeof XLSX !== 'undefined'){ resolve(true); return; }
+      var i = 0;
+      function tryNext(){
+        if(i >= XLSX_SOURCES.length){ resolve(false); return; }
+        var s = document.createElement('script');
+        s.src = XLSX_SOURCES[i++];
+        s.async = false;
+        s.onload = function(){ resolve(typeof XLSX !== 'undefined'); };
+        s.onerror = function(){ if(s.parentNode) s.parentNode.removeChild(s); tryNext(); };
+        document.head.appendChild(s);
+      }
+      tryNext();
+    });
+  }
+  function ensureXLSX(cb){ if(typeof XLSX !== 'undefined'){ cb(true); } else { loadXLSX(false).then(function(ok){ cb(!!ok); }); } }
+
+  function load(){
+    try { orders = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+    catch (e) { orders = []; }
+  }
+  function persist(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(orders)); }
+
+  function render(){
+    var body = $('tableBody'); body.innerHTML = '';
+    if(!orders || orders.length === 0){
+      body.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-gray-500">Belum ada data</td></tr>';
+      return;
+    }
+    for (var i=0; i<orders.length; i++){
+      var o = orders[i];
+      var html = ''+
+        '<tr class="hover:bg-gray-50">'+
+          '<td class="px-3 py-3 align-top">'+(o.clientName || '-')+'</td>'+
+          '<td class="px-3 py-3 align-top">'+fmt(o.dateIn)+'</td>'+
+          '<td class="px-3 py-3 align-top">'+fmt(o.dateOut)+'</td>'+
+          '<td class="px-3 py-3 align-top">'+(o.orderType || '')+'</td>'+
+          '<td class="px-3 py-3 align-top max-w-[320px]">'+(o.clientNote || '')+'</td>'+
+          '<td class="px-3 py-3 align-top">'+((o.revision != null ? o.revision : 0))+'</td>'+
+          '<td class="px-3 py-3 align-top">'+
+            '<div class="flex flex-col gap-1">'+
+              '<span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold '+(o.backupInternal? 'bg-emerald-100 text-emerald-700':'bg-gray-200 text-gray-700')+'">Internal: '+(o.backupInternal? '✅':'—')+'</span>'+
+              '<span class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold '+(o.backupExternal? 'bg-emerald-100 text-emerald-700':'bg-gray-200 text-gray-700')+'">Eksternal: '+(o.backupExternal? '✅':'—')+'</span>'+
+            '</div>'+ 
+          '</td>'+
+          '<td class="px-3 py-3 align-top">'+
+            '<div class="flex gap-2">'+
+              '<button type="button" class="px-3 py-1.5 rounded-xl border" data-act="edit" data-id="'+o.id+'">Edit</button>'+
+              '<button type="button" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white" data-act="del" data-id="'+o.id+'">Hapus</button>'+
+            '</div>'+
+          '</td>'+
+        '</tr>';
+      body.insertAdjacentHTML('beforeend', html);
+    }
+  }
+
+  function upsertFromForm(ev){
+    if(ev && ev.preventDefault) ev.preventDefault();
+    var id = $('orderId').value || genId();
+    var obj = {
+      id: id,
+      clientName: $('clientName').value.trim(),
+      dateIn: $('dateIn').value,
+      dateOut: $('dateOut').value,
+      orderType: $('orderType').value,
+      clientNote: $('clientNote').value.trim(),
+      revision: parseInt($('revision').value || '0', 10) || 0,
+      backupInternal: $('backupInternal').checked,
+      backupExternal: $('backupExternal').checked
+    };
+    var idx = -1; for (var i=0;i<orders.length;i++){ if(orders[i].id===id){ idx=i; break; } }
+    if(idx>=0) orders[idx] = obj; else orders.unshift(obj);
+    persist();
+    render();
+    $('orderForm').reset();
+    $('orderId').value = '';
+  }
+
+  function editOrder(id){
+    var o = null; for (var i=0;i<orders.length;i++){ if(orders[i].id===id){ o=orders[i]; break; } }
+    if(!o) return;
+    $('orderId').value = o.id;
+    $('clientName').value = o.clientName || '';
+    $('dateIn').value = o.dateIn || '';
+    $('dateOut').value = o.dateOut || '';
+    $('orderType').value = o.orderType || 'Shooting';
+    $('clientNote').value = o.clientNote || '';
+    $('revision').value = (o.revision != null ? o.revision : 0);
+    $('backupInternal').checked = !!o.backupInternal;
+    $('backupExternal').checked = !!o.backupExternal;
+    if(window.scrollTo){ window.scrollTo({top:0, behavior:'smooth'}); }
+  }
+
+  function deleteOrder(id){
+    if(!confirm('Hapus order ini?')) return;
+    var arr = []; for (var i=0;i<orders.length;i++){ if(orders[i].id!==id) arr.push(orders[i]); }
+    orders = arr;
+    persist();
+    render();
+  }
+
+  function clearAll(){
+    if(!confirm('Hapus semua data?')) return;
+    orders = [];
+    persist();
+    render();
+  }
+
+  function _exportExcelCore(){
+    var data = orders.map(function(o){ return {
+      ID: o.id,
+      'Nama Klien': o.clientName,
+      'Tanggal Masuk': o.dateIn,
+      'Tanggal Selesai': o.dateOut,
+      'Jenis Order': o.orderType,
+      'Note Klien': o.clientNote,
+      'Revisi': o.revision,
+      'Backup HDD Internal': o.backupInternal ? 'Ya':'Tidak',
+      'Backup HDD Eksternal': o.backupExternal ? 'Ya':'Tidak'
+    }; });
+    var ws = XLSX.utils.json_to_sheet(data);
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Timeline');
+    XLSX.writeFile(wb, 'timeline_pekerjaan_video.xlsx');
+  }
+  function exportExcel(){ if(typeof XLSX === 'undefined') ensureXLSX(function(ok){ if(ok) _exportExcelCore(); else alert('Gagal memuat library Excel.'); }); else _exportExcelCore(); }
+
+  function exportJSON(){
+    try{
+      var blob = new Blob([JSON.stringify(orders, null, 2)], {type:'application/json'});
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'timeline_pekerjaan_video.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(a.href);
+    }catch(err){ console.error(err); alert('Gagal membuat backup JSON.'); }
+  }
+
+  function normalizeOrder(raw){
+    var o = {
+      id: raw.id || raw.ID || genId(),
+      clientName: raw.clientName || raw['Nama Klien'] || raw['Klien'] || '',
+      dateIn: raw.dateIn || raw['Tanggal Masuk'] || raw['Masuk'] || '',
+      dateOut: raw.dateOut || raw['Tanggal Selesai'] || raw['Selesai'] || '',
+      orderType: raw.orderType || raw['Jenis Order'] || raw['Jenis'] || 'Shooting',
+      clientNote: raw.clientNote || raw['Note Klien'] || raw['Catatan'] || '',
+      revision: (raw.revision != null ? Number(raw.revision) : Number(raw['Revisi'] || 0)) || 0,
+      backupInternal: (typeof raw.backupInternal !== 'undefined') ? !!raw.backupInternal : (String(raw['Backup HDD Internal'])==='Ya'),
+      backupExternal: (typeof raw.backupExternal !== 'undefined') ? !!raw.backupExternal : (String(raw['Backup HDD Eksternal'])==='Ya')
+    };
+    return o;
+  }
+  function importJSONRestore(file){
+    var reader = new FileReader();
+    reader.onload = function(e){
+      try{
+        var text = e.target.result;
+        var parsed = JSON.parse(text);
+        var arr = [];
+        if (Array.isArray(parsed)) arr = parsed;
+        else if (parsed && Array.isArray(parsed.orders)) arr = parsed.orders;
+        else if (parsed && Array.isArray(parsed.data)) arr = parsed.data;
+        else { alert('Format JSON tidak dikenali. Pilih file backup JSON yang benar.'); return; }
+
+        var merge = confirm('Import JSON: Klik OK untuk GABUNG dengan data yang ada.\nKlik Cancel untuk GANTIKAN semua data.');
+
+        var incoming = arr.map(normalizeOrder);
+
+        if(merge){
+          var map = {}; for(var i=0;i<orders.length;i++){ map[orders[i].id] = orders[i]; }
+          for(var j=0;j<incoming.length;j++){
+            var it = incoming[j];
+            var base = map[it.id] || {};
+            for (var k in it){ if(Object.prototype.hasOwnProperty.call(it,k)) base[k] = it[k]; }
+            map[it.id] = base;
+          }
+          orders = []; for (var key in map){ if(Object.prototype.hasOwnProperty.call(map,key)) orders.push(map[key]); }
+        }else{
+          orders = incoming;
+        }
+
+        persist();
+        render();
+        alert('Import JSON selesai.');
+      }catch(err){
+        console.error(err);
+        alert('Gagal membaca file JSON.');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function jsonToExcelFromObjectArray(arr, outName){
+    ensureXLSX(function(ok){
+      if(!ok){ alert('Gagal memuat library Excel.'); return; }
+      try{
+        var data = arr.map(function(o){ return {
+          ID: o.id || o.ID || '',
+          'Nama Klien': o.clientName || o['Nama Klien'] || '',
+          'Tanggal Masuk': o.dateIn || o['Tanggal Masuk'] || '',
+          'Tanggal Selesai': o.dateOut || o['Tanggal Selesai'] || '',
+          'Jenis Order': o.orderType || o['Jenis Order'] || '',
+          'Note Klien': o.clientNote || o['Note Klien'] || '',
+          'Revisi': (o.revision != null ? o.revision : (o['Revisi'] || 0)),
+          'Backup HDD Internal': (typeof o.backupInternal !== 'undefined' ? (o.backupInternal ? 'Ya':'Tidak') : (o['Backup HDD Internal'] || 'Tidak')),
+          'Backup HDD Eksternal': (typeof o.backupExternal !== 'undefined' ? (o.backupExternal ? 'Ya':'Tidak') : (o['Backup HDD Eksternal'] || 'Tidak'))
+        }; });
+        var ws = XLSX.utils.json_to_sheet(data);
+        var wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Timeline');
+        XLSX.writeFile(wb, outName || 'convert_json_to_excel.xlsx');
+      }catch(err){ console.error(err); alert('Gagal konversi JSON ke Excel.'); }
+    });
+  }
+  function convertJsonToExcel(file){
+    var reader = new FileReader();
+    reader.onload = function(e){
+      try{
+        var text = e.target.result;
+        var parsed = JSON.parse(text);
+        var arr = [];
+        if (Array.isArray(parsed)) arr = parsed;
+        else if (parsed && Array.isArray(parsed.orders)) arr = parsed.orders;
+        else if (parsed && Array.isArray(parsed.data)) arr = parsed.data;
+        else { alert('Format JSON tidak dikenali.'); return; }
+        var name = (file && file.name ? file.name.replace(/\.json$/i,'') : 'data') + '.xlsx';
+        jsonToExcelFromObjectArray(arr, name);
+      }catch(err){ console.error(err); alert('Gagal membaca file JSON.'); }
+    };
+    reader.readAsText(file);
+  }
+
+  function importExcel(file){
+    ensureXLSX(function(ok){
+      if(!ok){ alert('Gagal memuat library Excel.'); return; }
+      var reader = new FileReader();
+      reader.onload = function(e){
+        try{
+          var data = new Uint8Array(e.target.result);
+          var wb = XLSX.read(data, {type:'array'});
+          var ws = wb.Sheets[wb.SheetNames[0]];
+          var json = XLSX.utils.sheet_to_json(ws);
+          var mapped = json.map(function(r){ return {
+            id: r['ID'] || genId(),
+            clientName: r['Nama Klien'] || r['Klien'] || '',
+            dateIn: r['Tanggal Masuk'] || r['Masuk'] || '',
+            dateOut: r['Tanggal Selesai'] || r['Selesai'] || '',
+            orderType: r['Jenis Order'] || r['Jenis'] || 'Shooting',
+            clientNote: r['Note Klien'] || r['Catatan'] || '',
+            revision: Number(r['Revisi'] || 0) || 0,
+            backupInternal: (String(r['Backup HDD Internal']) === 'Ya') || r['Backup HDD Internal'] === true,
+            backupExternal: (String(r['Backup HDD Eksternal']) === 'Ya') || r['Backup HDD Eksternal'] === true
+          }; });
+
+          var merge = confirm('Import Excel: Klik OK untuk GABUNG. Cancel untuk GANTIKAN semua data.');
+          if(merge){
+            var map = {}; for (var i=0;i<orders.length;i++){ map[orders[i].id] = orders[i]; }
+            for (var j=0;j<mapped.length;j++){
+              var it = mapped[j];
+              var base = map[it.id] || {};
+              for (var k in it){ if (Object.prototype.hasOwnProperty.call(it,k)) base[k] = it[k]; }
+              map[it.id] = base;
+            }
+            orders = []; for (var key in map){ if(Object.prototype.hasOwnProperty.call(map,key)) orders.push(map[key]); }
+          }else{
+            orders = mapped;
+          }
+
+          persist(); render();
+        }catch(err){ console.error(err); alert('Gagal import Excel.'); }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  function bindEvents(){
+    $('orderForm').addEventListener('submit', upsertFromForm);
+    $('btnReset').addEventListener('click', function(){ $('orderForm').reset(); $('orderId').value=''; });
+
+    $('btnBackup').addEventListener('click', function(){
+      var m = $('backupMenu'); if(!m) return;
+      m.style.display = (m.style.display === 'block') ? 'none' : 'block';
+    });
+    document.addEventListener('click', function(e){
+      var m = $('backupMenu'); var b = $('btnBackup'); if(!m||!b) return;
+      if(!m.contains(e.target) && e.target !== b){ m.style.display='none'; }
+    });
+
+    $('btnBackupJSON').addEventListener('click', function(){ exportJSON(); $('backupMenu').style.display='none'; });
+    $('btnExportExcel').addEventListener('click', function(){ exportExcel(); $('backupMenu').style.display='none'; });
+    $('btnJsonToExcel').addEventListener('click', function(){ $('inputImportJSONConvert').click(); $('backupMenu').style.display='none'; });
+
+    $('btnImportExcel').addEventListener('click', function(){ $('inputImportExcel').click(); });
+    $('btnImportJSONRestore').addEventListener('click', function(){ $('inputImportJSONRestore').click(); });
+
+    $('inputImportExcel').addEventListener('change', function(e){
+      var f = (e && e.target && e.target.files) ? e.target.files[0] : null;
+      if (f) importExcel(f);
+      e.target.value='';
+    });
+    $('inputImportJSONConvert').addEventListener('change', function(e){
+      var f = (e && e.target && e.target.files) ? e.target.files[0] : null;
+      if (f) convertJsonToExcel(f);
+      e.target.value='';
+    });
+    $('inputImportJSONRestore').addEventListener('change', function(e){
+      var f = (e && e.target && e.target.files) ? e.target.files[0] : null;
+      if (f) importJSONRestore(f);
+      e.target.value='';
+    });
+
+    $('btnLoadExcel').addEventListener('click', function(){
+      loadXLSX(true).then(function(ok){
+        alert(ok ? 'Library Excel berhasil dimuat.' : 'Gagal memuat library Excel dari semua sumber. Coba ulangi atau periksa koneksi.');
+      });
+    });
+
+    $('btnLoadExcelLocal').addEventListener('click', function(){ $('inputExcelJS').click(); });
+    $('inputExcelJS').addEventListener('change', function(e){
+      var f = (e && e.target && e.target.files) ? e.target.files[0] : null;
+      if(!f) return;
+      var reader = new FileReader();
+      reader.onload = function(evt){
+        try{
+          var s = document.createElement('script');
+          s.type = 'text/javascript';
+          s.text = String(evt.target.result || '');
+          document.head.appendChild(s);
+          setTimeout(function(){
+            alert(typeof XLSX !== 'undefined' ? 'Library Excel lokal berhasil dimuat.' : 'Gagal memuat file JS. Pastikan itu xlsx.full.min.js.');
+          }, 80);
+        }catch(err){ console.error(err); alert('Terjadi kesalahan saat memuat file JS.'); }
+      };
+      reader.readAsText(f);
+      e.target.value = '';
+    });
+
+    $('btnClearAll').addEventListener('click', clearAll);
+
+    $('tableBody').addEventListener('click', function(e){
+      var root = $('tableBody');
+      var el = e.target; var btn = null;
+      while (el && el !== root){
+        if (el.tagName && el.tagName.toUpperCase() === 'BUTTON' && el.getAttribute('data-act')) { btn = el; break; }
+        el = el.parentNode;
+      }
+      if(!btn) return;
+      var id = btn.getAttribute('data-id');
+      var act = btn.getAttribute('data-act');
+      if(act === 'edit') editOrder(id);
+      if(act === 'del') deleteOrder(id);
+    });
+  }
+
+  load();
+  render();
+  bindEvents();
+  loadXLSX(false);
+</script>
+</body>
+</html>
